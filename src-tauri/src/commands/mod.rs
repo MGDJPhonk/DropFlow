@@ -1,0 +1,24 @@
+﻿pub mod projects;
+pub mod settings;
+pub mod hooks;
+pub mod audio;
+pub mod audio_variants;
+pub mod system;
+pub mod lyrics;
+pub mod lyrics_io;
+pub mod render;
+pub mod videos;
+pub mod footage;
+pub mod calendar;
+pub mod templates;
+pub mod package;
+pub mod diagnostics;
+pub mod tools;
+pub mod whisper;
+pub mod pixabay;
+pub mod subtitle_styles;
+pub mod timeline;
+pub mod reminders;
+pub mod updater;
+pub mod recovery;
+
