@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { api, type SubtitleStyle, type SubtitleStyleRecord } from "../../lib/api";
 
@@ -11,6 +11,7 @@ export function SubtitleStyleEditor({ style, onChange }: { style: SubtitleStyle;
   const [presetName, setPresetName] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const reqSeq = useRef(0);
 
   useEffect(() => {
     void Promise.all([api.listSubtitleStyles(), api.listSystemFonts()])
@@ -20,10 +21,14 @@ export function SubtitleStyleEditor({ style, onChange }: { style: SubtitleStyle;
 
   useEffect(() => {
     let cancelled = false;
+    const seq = ++reqSeq.current;
     const id = window.setTimeout(() => {
       void api.renderSubtitlePreview({ config: style, sampleText: sample, width: 360, height: 640 })
-        .then((path) => { if (!cancelled) { setPreview(path); setPreviewErr(null); } })
-        .catch((e) => { if (!cancelled) setPreviewErr(String(e)); });
+        .then((path) => {
+          // Only apply if this is still the newest request and effect hasn't been torn down.
+          if (!cancelled && seq === reqSeq.current) { setPreview(path); setPreviewErr(null); }
+        })
+        .catch((e) => { if (!cancelled && seq === reqSeq.current) setPreviewErr(String(e)); });
     }, 350);
     return () => { cancelled = true; window.clearTimeout(id); };
   }, [style, sample]);
@@ -83,6 +88,7 @@ export function SubtitleStyleEditor({ style, onChange }: { style: SubtitleStyle;
             </select></div>
             <div className="field"><label className="label">Primary color</label><div className="row"><input type="color" value={style.primary_color} onChange={(e) => patch({ primary_color: e.target.value })} /><input className="input" value={style.primary_color} onChange={(e) => patch({ primary_color: e.target.value })} /></div></div>
             <div className="field"><label className="label">Outline color</label><div className="row"><input type="color" value={style.outline_color} onChange={(e) => patch({ outline_color: e.target.value })} /><input className="input" value={style.outline_color} onChange={(e) => patch({ outline_color: e.target.value })} /></div></div>
+            <div className="field"><label className="label">Shadow color</label><div className="row"><input type="color" value={style.back_color} onChange={(e) => patch({ back_color: e.target.value })} /><input className="input" value={style.back_color} onChange={(e) => patch({ back_color: e.target.value })} /></div></div>
             <div className="field"><label className="label">Outline size</label><input className="input" type="number" min={0} max={20} value={style.outline} onChange={(e) => patch({ outline: Number(e.target.value) || 0 })} /></div>
             <div className="field"><label className="label">Shadow</label><input className="input" type="number" min={0} max={20} value={style.shadow} onChange={(e) => patch({ shadow: Number(e.target.value) || 0 })} /></div>
             <div className="field"><label className="label">Bottom margin (px)</label><input className="input" type="number" min={0} max={600} value={style.margin_v} onChange={(e) => patch({ margin_v: Number(e.target.value) || 0 })} /></div>
@@ -102,9 +108,9 @@ export function SubtitleStyleEditor({ style, onChange }: { style: SubtitleStyle;
         </div>
         <div className="stack" style={{ gap: 10, alignItems: "center" }}>
           <div style={{ width: 216, aspectRatio: "9/16", borderRadius: 12, overflow: "hidden", border: "1px solid var(--border)", background: "#14141c" }}>
-            {preview ? <img src={convertFileSrc(preview)} alt="Subtitle preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ padding: 20, color: "#aaa", fontSize: 12 }}>Rendering preview…</div>}
+            {preview ? <img key={preview} src={convertFileSrc(preview)} alt="Subtitle preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ padding: 20, color: "#aaa", fontSize: 12 }}>Rendering preview…</div>}
           </div>
-          <p className="small muted" style={{ margin: 0, textAlign: "center" }}>Real FFmpeg + libass frame, rendered with your exact style.</p>
+          <p className="small muted" style={{ margin: 0, textAlign: "center" }}>{style.karaoke ? "Mid-line FFmpeg + libass frame so highlight color is visible." : "Real FFmpeg + libass frame, rendered with your exact style."}</p>
         </div>
       </div>
       <div className="row" style={{ flexWrap: "wrap", justifyContent: "flex-end", gap: 8, borderTop: "1px solid var(--border)", paddingTop: 12 }}>

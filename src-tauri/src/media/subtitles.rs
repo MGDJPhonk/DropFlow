@@ -147,24 +147,27 @@ pub fn build_ass_for_size(lines: &[(String, i64, i64)], style: &SubtitleStyle, w
     let width = width.max(100);
     let height = height.max(100);
     let scale = (height as f64) / 1920.0;
+    let font_name = style.font_name.replace(',', "");
     let font_size = ((style.font_size as f64) * scale).round().max(8.0) as i64;
     let outline = ((style.outline as f64) * scale).round().max(0.0) as i64;
+    let shadow = ((style.shadow as f64) * scale).round().max(0.0) as i64;
     let margin_v = ((style.margin_v as f64) * scale).round().max(0.0) as i64;
+    let margin_h = (40.0 * scale).round().max(8.0) as i64;
+    // In ASS/libass, karaoke `\k` sweeps text from SecondaryColour (base) to PrimaryColour (highlight).
+    let primary = if style.karaoke { SubtitleStyle::ass_color(&style.karaoke_color, 0) } else { SubtitleStyle::ass_color(&style.primary_color, 0) };
+    let secondary = SubtitleStyle::ass_color(&style.primary_color, 0);
+    let outline_color = SubtitleStyle::ass_color(&style.outline_color, 0);
+    let back_color = SubtitleStyle::ass_color(&style.back_color, 0);
+    let bold = if style.bold { -1 } else { 0 };
+    let italic = if style.italic { -1 } else { 0 };
+    let border_style = style.border_style;
+    let alignment = style.alignment;
     let mut out = String::new();
     out.push_str(&format!("[Script Info]\nScriptType: v4.00+\nPlayResX: {width}\nPlayResY: {height}\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n"));
     out.push_str("[V4+ Styles]\n");
     out.push_str("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n");
-    let secondary = if style.karaoke { SubtitleStyle::ass_color(&style.karaoke_color, 0) } else { SubtitleStyle::ass_color(&style.primary_color, 0) };
     out.push_str(&format!(
-        "Style: Default,{},{},{},{},{},{},{},{},0,0,100,100,0,0,{},{},{},{},40,40,{},1\n\n",
-        style.font_name.replace(',', ""), font_size,
-        SubtitleStyle::ass_color(&style.primary_color, 0),
-        secondary,
-        SubtitleStyle::ass_color(&style.outline_color, 0),
-        SubtitleStyle::ass_color(&style.back_color, require_alpha(style.border_style == 3)),
-        if style.bold { -1 } else { 0 },
-        if style.italic { -1 } else { 0 },
-        style.border_style, outline, style.shadow, style.alignment, margin_v,
+        "Style: Default,{font_name},{font_size},{primary},{secondary},{outline_color},{back_color},{bold},{italic},0,0,100,100,0,0,{border_style},{outline},{shadow},{alignment},{margin_h},{margin_h},{margin_v},1\n\n"
     ));
     out.push_str("[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n");
     for (text, start, end) in lines {
@@ -174,10 +177,6 @@ pub fn build_ass_for_size(lines: &[(String, i64, i64)], style: &SubtitleStyle, w
         out.push_str(&format!("Dialogue: 0,{},{},Default,,0,0,0,,{}\n", ass_time(start), ass_time(end), body));
     }
     out
-}
-
-fn require_alpha(box_bg: bool) -> u8 {
-    if box_bg { 160 } else { 0 }
 }
 
 /// Emits ASS `\k` centisecond tags across word boundaries so libass animates the highlight.
@@ -235,6 +234,43 @@ mod tests {
         assert!(ass.contains("[V4+ Styles]"));
         assert!(ass.contains("Dialogue: 0,0:00:00.00,0:00:01.00"));
         assert!(ass.contains("\\k"));
+    }
+
+    fn style_fields(ass: &str) -> Vec<String> {
+        ass.lines().find(|l| l.starts_with("Style: ")).unwrap()
+            .trim_start_matches("Style: ").split(',').map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn ass_scales_shadow_with_font_outline_and_margin() {
+        let style = SubtitleStyle { font_size: 60, outline: 6, shadow: 12, margin_v: 120, ..Default::default() };
+        let full = build_ass_for_size(&[("hello world".into(), 0, 4000)], &style, 1080, 1920);
+        let half = build_ass_for_size(&[("hello world".into(), 0, 4000)], &style, 540, 960);
+        let f = style_fields(&full);
+        let h = style_fields(&half);
+        // Field indices per ASS format: 2=Fontsize, 16=Outline, 17=Shadow, 21=MarginV
+        assert_eq!(f[2], "60");
+        assert_eq!(f[16], "6");
+        assert_eq!(f[17], "12", "shadow must be emitted from style.shadow");
+        assert_eq!(h[2], "30");
+        assert_eq!(h[16], "3");
+        assert_eq!(h[17], "6", "shadow must scale by height/1920 just like outline");
+        assert_eq!(f[21].parse::<i64>().unwrap(), 120);
+        assert_eq!(h[21].parse::<i64>().unwrap(), 60);
+    }
+
+    #[test]
+    fn karaoke_highlight_uses_karaoke_color_and_base_uses_primary() {
+        let k = SubtitleStyle { karaoke: true, primary_color: "#112233".into(), karaoke_color: "#44AA55".into(), ..Default::default() };
+        let ass = build_ass(&[("one two three".into(), 0, 3000)], &k);
+        let f = style_fields(&ass);
+        assert_eq!(f[3], SubtitleStyle::ass_color("#44AA55", 0), "PrimaryColour is the \\k highlight target");
+        assert_eq!(f[4], SubtitleStyle::ass_color("#112233", 0), "SecondaryColour is the un-highlighted base colour");
+
+        let plain = SubtitleStyle { karaoke: false, ..k.clone() };
+        let pf = style_fields(&build_ass(&[("one two".into(), 0, 1000)], &plain));
+        assert_eq!(pf[3], SubtitleStyle::ass_color("#112233", 0));
+        assert!(!build_ass(&[("one two".into(), 0, 1000)], &plain).contains("\\k"));
     }
 
     /// Real FFmpeg/libass smoke: set DROPFLOW_FFMPEG_SMOKE=1 with FFmpeg on PATH.

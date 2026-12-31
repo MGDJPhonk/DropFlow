@@ -6,7 +6,7 @@ DropFlow is a free, open-source, local-first desktop app for turning a song into
 
 ## What DropFlow does
 
-- Import a song and manage per-project audio (original + slowed/natural-pitch variants).
+- Import a song and manage per-project audio (original + slowed/sped-up variants that shift speed and pitch together, plus pitch-preserving variants via API).
 - Transcribe lyrics locally with downloadable Whisper CLI/model binaries, or sync/edit SRT lyrics manually.
 - Style subtitles (including karaoke ASS), render subtitle previews, and save reusable presets.
 - Pull footage from Pixabay (with your own API key, with attribution) or import local clips.

@@ -128,12 +128,15 @@ export function ProjectDetailPage() {
     catch (e) { setErr(String(e)); } finally { setBusyAudio(false); }
   }
 
-  async function makeVariant(sourceAudioId: string, preset: "slowed"|"super_slowed"|"ultra_slowed") {
+  async function makeVariant(sourceAudioId: string, preset: "slowed"|"super_slowed"|"ultra_slowed"|"sped_up"|"faster_sped_up") {
     if (!id) return;
+    // Slowed and sped-up tracks change pitch together with speed (varispeed, like tape).
     const map = {
-      slowed: { label: "Slowed", speedRatio: 0.85, preservePitch: true },
-      super_slowed: { label: "Super Slowed", speedRatio: 0.70, preservePitch: true },
-      ultra_slowed: { label: "Ultra Slowed", speedRatio: 0.55, preservePitch: true },
+      slowed: { label: "Slowed", speedRatio: 0.85, preservePitch: false },
+      super_slowed: { label: "Super Slowed", speedRatio: 0.70, preservePitch: false },
+      ultra_slowed: { label: "Ultra Slowed", speedRatio: 0.55, preservePitch: false },
+      sped_up: { label: "Sped Up", speedRatio: 1.20, preservePitch: false },
+      faster_sped_up: { label: "Faster Sped Up", speedRatio: 1.35, preservePitch: false },
     } as const;
     const v = map[preset];
     setBusyAudio(true); setErr(null);
@@ -295,7 +298,7 @@ export function ProjectDetailPage() {
           <div className="card-header">
             <div>
               <h3 className="card-title">Audio</h3>
-              <p className="card-sub">Import a local file (copied into the project). Real FFmpeg slowed variants and local Whisper transcription.</p>
+              <p className="card-sub">Import a local file (copied into the project). Real FFmpeg slowed/sped-up variants and local Whisper transcription.</p>
             </div>
             <button className="btn btn-primary btn-sm" onClick={() => void importAudio()} disabled={busyAudio}>{busyAudio ? "Working..." : "Import audio"}</button>
           </div>
@@ -307,16 +310,18 @@ export function ProjectDetailPage() {
                 <div key={a.id} className="list-row" style={{ alignItems: "flex-start" }}>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <p className="list-title" style={{ margin: 0 }}>{a.label}</p>
-                    <p className="list-sub" style={{ margin: "2px 0 0" }}>{a.role}{a.duration_ms ? ` · ${formatMs(a.duration_ms)}` : ""}{a.speed_ratio ? ` · ${a.speed_ratio}x` : ""}</p>
+                    <p className="list-sub" style={{ margin: "2px 0 0" }}>{a.role}{a.duration_ms ? ` · ${formatMs(a.duration_ms)}` : ""}{a.speed_ratio ? ` · ${a.speed_ratio}x` : ""}{a.pitch_preserved === false ? " · pitch shifted" : a.pitch_preserved === true ? " · pitch preserved" : ""}</p>
                     {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
                     <audio id={a.id === original?.id ? "df-audio-preview" : undefined} controls preload="metadata" src={convertFileSrc(a.file_path)} style={{ width: "100%", marginTop: 8, height: 32 }} />
                   </div>
                   <div className="row" style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
                     {a.role === "original" && (
                       <>
-                        <button className="btn btn-ghost btn-sm" onClick={() => void makeVariant(a.id, "slowed")} disabled={busyAudio}>Slowed</button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => void makeVariant(a.id, "super_slowed")} disabled={busyAudio}>Super</button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => void makeVariant(a.id, "ultra_slowed")} disabled={busyAudio}>Ultra</button>
+                        <button className="btn btn-ghost btn-sm" title="0.85x speed with lower pitch" onClick={() => void makeVariant(a.id, "slowed")} disabled={busyAudio}>Slowed</button>
+                        <button className="btn btn-ghost btn-sm" title="0.70x speed with lower pitch" onClick={() => void makeVariant(a.id, "super_slowed")} disabled={busyAudio}>Super</button>
+                        <button className="btn btn-ghost btn-sm" title="0.55x speed with lower pitch" onClick={() => void makeVariant(a.id, "ultra_slowed")} disabled={busyAudio}>Ultra</button>
+                        <button className="btn btn-ghost btn-sm" title="1.20x speed with higher pitch" onClick={() => void makeVariant(a.id, "sped_up")} disabled={busyAudio}>Sped Up</button>
+                        <button className="btn btn-ghost btn-sm" title="1.35x speed with higher pitch" onClick={() => void makeVariant(a.id, "faster_sped_up")} disabled={busyAudio}>Faster</button>
                       </>
                     )}
                     <button className="btn btn-secondary btn-sm" onClick={() => void transcribe(a)} disabled={!!transcribing || !whisperModels.some((m) => m.status === "downloaded")} title={whisperModels.some((m) => m.status === "downloaded") ? "Transcribe locally with Whisper" : "Download a Whisper model in Settings first"}>
