@@ -69,7 +69,7 @@ pub fn get_settings(db: State<'_, Db>) -> Result<Settings, String> {
         notifications_enabled: get_bool(&conn, "notifications_enabled", true),
         reminder_minutes_default: get_i64(&conn, "reminder_minutes_default", 30),
         auto_update_check: get_bool(&conn, "auto_update_check", true),
-        update_repo: get_string(&conn, "update_repo", "dropflow-app/dropflow"),
+        update_repo: get_string(&conn, "update_repo", "MGDJPhonk/DropFlow"),
         ffmpeg_source: get_string(&conn, "ffmpeg_source", "auto"),
         whisper_language: get_string(&conn, "whisper_language", "auto"),
         whisper_model: get_string(&conn, "whisper_model", "tiny"),

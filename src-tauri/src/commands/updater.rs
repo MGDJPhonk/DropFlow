@@ -96,7 +96,7 @@ fn check_updates_blocking(app: AppHandle) -> Result<UpdateInfo, String> {
     let (current, repo, auto) = {
         let conn = db::conn(&db_state);
         (app.config().version.clone().unwrap_or_else(|| "0.1.0".into()),
-         config_string(&conn, "update_repo", "dropflow-app/dropflow"),
+         config_string(&conn, "update_repo", "MGDJPhonk/DropFlow"),
          config_bool(&conn, "auto_update_check", true))
     };
     if !auto {

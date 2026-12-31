@@ -45,7 +45,7 @@ pub fn get_ffmpeg_manager_status(app: AppHandle, db: State<'_, Db>) -> Result<Ff
         ffprobe_path: info.as_ref().and_then(|i| i.ffprobe_path.clone()),
         managed_version,
         source_mode,
-        download_url: FFMPEG_RELEASE_URL.into(),
+        download_url: if cfg!(windows) { FFMPEG_RELEASE_URL.into() } else { "https://ffmpeg.org/download.html".into() },
         approx_download_bytes: 120 * 1024 * 1024,
         free_disk_bytes: net::available_space_bytes(&data_dir).unwrap_or(0),
     })
@@ -87,6 +87,9 @@ pub async fn download_managed_ffmpeg(app: AppHandle) -> Result<FfmpegManagerStat
 }
 
 fn download_ffmpeg_blocking(app: AppHandle) -> Result<FfmpegManagerStatus, String> {
+    if !cfg!(windows) {
+        return Err("Automatic FFmpeg download currently provides Windows builds only. On macOS run 'brew install ffmpeg'; on Linux run 'sudo apt install ffmpeg' (or download from https://ffmpeg.org/download.html). DropFlow will detect it on PATH automatically.".into());
+    }
     let data_dir = db::app_data_dir(&app)?;
     let root = data_dir.join("tools").join("ffmpeg");
     let cache = data_dir.join("cache");

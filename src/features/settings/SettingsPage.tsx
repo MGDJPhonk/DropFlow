@@ -44,7 +44,7 @@ export function SettingsPage() {
     setQuality(settings.render_quality);
     setNotificationsEnabled(settings.notifications_enabled ?? true);
     setAutoUpdate(settings.auto_update_check ?? true);
-    setUpdateRepo(settings.update_repo ?? "dropflow-app/dropflow");
+    setUpdateRepo(settings.update_repo ?? "MGDJPhonk/DropFlow");
   }, [settings]);
 
   function flash(key: string) {

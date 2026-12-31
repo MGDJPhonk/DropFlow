@@ -72,7 +72,7 @@ pub fn ensure_default_settings(conn: &Connection) -> Result<(), String> {
         ("notifications_enabled", "true"),
         ("reminder_minutes_default", "30"),
         ("auto_update_check", "true"),
-        ("update_repo", "\"dropflow-app/dropflow\""),
+        ("update_repo", "\"MGDJPhonk/DropFlow\""),
         ("whisper_language", "\"auto\""),
         ("whisper_model", "\"tiny\""),
     ];
